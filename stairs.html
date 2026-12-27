@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>وحدة تحت الدرج</title>
+<meta name="claude:search" content="Interactive 3D 360-degree viewer of an off-white under-stair storage unit with two sloped doors and six drawers. Drag to rotate, tap doors and drawers to open them, show or hide the staircase and the dimensions. Arabic interface. وحدة تخزين تحت الدرج ثري دي.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600&display=swap">
+<style>
+:root{--bg:#4f6b6a;--ink:#fff;--on:#f3e2bd;--onink:#1d1713}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Alexandria,Tahoma,sans-serif;overflow:hidden}
+#v{position:fixed;inset:0;touch-action:none;cursor:grab}#v:active{cursor:grabbing}
+canvas{display:block}
+header{position:fixed;inset-inline:0;top:0;padding:18px 20px;pointer-events:none}
+h1{margin:0;font-size:clamp(24px,5vw,40px);line-height:1.2;font-weight:600}
+p{margin:4px 0 0;font-size:15px}
+nav{position:fixed;inset-inline:0;bottom:0;padding:12px 16px 16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border:0;border-radius:8px;background:rgba(0,0,0,.42);color:#fff;cursor:pointer}
+button:hover{background:rgba(0,0,0,.6)}
+button[aria-pressed=true]{background:var(--on);color:var(--onink)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media(max-width:600px){button{padding:0 11px;font-size:14px}nav{gap:6px;padding:10px}}
+</style></head><body>
+<div id="v" role="img" aria-label="وحدة تحت الدرج"></div>
+<header><h1>وحدة تحت الدرج</h1><p id="msg">اسحب للدوران. اضغط على أي باب أو درج لفتحه</p></header>
+<nav>
+<button id="spin" aria-pressed="true">دوران</button>
+<button id="open" aria-pressed="false">فتح الكل</button>
+<button id="dims" aria-pressed="false">المقاسات</button>
+<button id="extra" aria-pressed="true">الدرج</button>
+<button data-view="0,0.12">أمام</button>
+<button data-view="1.35,0.15">جنب</button>
+<button data-view="0.3,1.05">فوق</button>
+</nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), T=window.THREE, host=$('v');
+let renderer=null;
+try{renderer=new T.WebGLRenderer({antialias:true})}catch(e){$('msg').textContent='ما قدر المتصفح يشغّل العرض الثلاثي. جرّب متصفح ثاني أو حدّث الصفحة.'}
+if(renderer){
+const mm=v=>v/1000;
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputEncoding=T.sRGBEncoding;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+host.append(renderer.domElement);
+const col=h=>new T.Color(h).convertSRGBToLinear();
+const scene=new T.Scene();scene.background=new T.Color('#4f6b6a');
+const cam=new T.PerspectiveCamera(35,1,.05,60);scene.add(cam);
+scene.add(new T.HemisphereLight(0xffffff,0xb8a898,.55));
+const sun=new T.DirectionalLight(0xfff4e6,.55);sun.position.set(-3,6,5);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.01;sun.shadow.radius=4;
+Object.assign(sun.shadow.camera,{left:-5,right:5,top:5,bottom:-3.6,near:.2,far:16});scene.add(sun);
+const fill=new T.DirectionalLight(0xffffff,.22);cam.add(fill);
+
+// ---- materials
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const canvasTex=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
+  const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.encoding=T.sRGBEncoding;t.anisotropy=8;return t};
+const mat=(hex,o={})=>new T.MeshStandardMaterial({color:col(hex),roughness:.75,...o});
+const woodTex=canvasTex(1024,1024,(g,w,h)=>{g.fillStyle='#c9b5a0';g.fillRect(0,0,w,h);
+  for(let i=0;i<420;i++){const x=rnd()*w,a=rnd()*7+2,p=rnd()*6.28;
+    g.strokeStyle=rnd()<.6?`rgba(128,100,78,${rnd()*.2})`:`rgba(238,222,204,${rnd()*.28})`;g.lineWidth=rnd()*4+.5;
+    for(const s of [-w,0,w]){g.beginPath();for(let y=0;y<=h;y+=16)g.lineTo(x+s+Math.sin(y/h*6.2832+p)*a,y);g.stroke()}}});
+const stoneTex=canvasTex(1024,512,(g,w,h)=>{g.fillStyle='#efe3d0';g.fillRect(0,0,w,h);
+  for(let i=0;i<60;i++){const x=rnd()*w,y=rnd()*h,r=rnd()*110+40,k=g.createRadialGradient(x,y,0,x,y,r);k.addColorStop(0,'rgba(206,160,104,.22)');k.addColorStop(1,'rgba(206,160,104,0)');g.fillStyle=k;g.fillRect(x-r,y-r,2*r,2*r)}
+  g.filter='blur(1.5px)';
+  for(let i=0;i<26;i++){let x=rnd()*w,y=rnd()*h,a=rnd()*1.2-.6;g.strokeStyle=`rgba(${rnd()<.35?'74,44,24':'176,120,66'},${rnd()*.5+.1})`;
+    g.lineWidth=rnd()*rnd()*14+1;g.beginPath();g.moveTo(x,y);for(let k=0;k<30;k++){a+=(rnd()-.5)*.45;x+=Math.cos(a)*18;y+=Math.sin(a)*10;g.lineTo(x,y)}g.stroke()}});
+const M={wood:mat('#ffffff',{map:woodTex}),stone:mat('#ffffff',{map:stoneTex,roughness:.3}),white:mat('#f4f1ec'),off:mat('#ece5d8'),
+  back:mat('#efe6d8'),plinth:mat('#cfc6b8'),dark:mat('#4a4745',{roughness:.45}),grey:mat('#8d8178'),stair:mat('#d9d5cf'),
+  glass:mat('#dfeef2',{transparent:true,opacity:.5,roughness:.1}),
+  led:new T.MeshBasicMaterial({color:col('#ffe2ad')})};
+
+// ---- geometry in mm: x left→right, y up, z back→front
+const root=new T.Group();scene.add(root);
+const add=(g,m,p)=>{const e=new T.Mesh(g,m);e.castShadow=!m.transparent&&m!==M.led;e.receiveShadow=m!==M.led;(p||root).add(e);return e};
+const edgeM=new T.LineBasicMaterial({color:0x3a2a20,transparent:true,opacity:.38});
+const edge=e=>{if(e.material!==M.led)e.add(new T.LineSegments(new T.EdgesGeometry(e.geometry,20),edgeM))};
+const box=(x,y,z,w,h,d,m,p,along)=>{const g=new T.BoxGeometry(mm(w),mm(h),mm(d)),uv=g.attributes.uv,ou=rnd(),ov=rnd();
+  const S=[[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];
+  for(let i=0;i<24;i++){const [a,b]=S[i>>2],u=uv.getX(i)*a/1100,v=uv.getY(i)*b/1100;along?uv.setXY(i,v+ou,u+ov):uv.setXY(i,u+ou,v+ov)}
+  const e=add(g,m,p);e.position.set(mm(x+w/2),mm(y+h/2),mm(z+d/2));edge(e);return e};
+const poly=(pts,z,d,m,p)=>{const s=new T.Shape(pts.map(([a,b])=>new T.Vector2(mm(a),mm(b))));
+  const e=add(new T.ExtrudeGeometry(s,{depth:mm(d),bevelEnabled:false}),m,p);e.position.z=mm(z);edge(e);return e};
+const cyl=(x,y,z,r,h,m,p,r2)=>{const e=add(new T.CylinderGeometry(mm(r2||r),mm(r),mm(h),36),m,p);e.position.set(mm(x),mm(y+h/2),mm(z));return e};
+const movers=[];
+const pivot=(x,y,z,go)=>{const g=new T.Group();g.position.set(mm(x),mm(y),mm(z));root.add(g);
+  const k={g,t:0,to:0,set:t=>go(g,t)};g.userData.mover=k;movers.push(k);return g};
+const door=(x,z,deg)=>pivot(x,0,z,(g,t)=>g.rotation.y=deg*Math.PI/180*t);
+const slide=(z,out)=>pivot(0,0,z,(g,t)=>g.position.z=mm(z+out*t));
+const tray=(x,y,z,w,h,d,p,m)=>{box(x,y,z,w,12,d,m,p);box(x,y,z,12,h,d,m,p);box(x+w-12,y,z,12,h,d,m,p);box(x,y,z,w,h,12,m,p);box(x,y,z+d-12,w,h,12,m,p)};
+
+// ---- dimensions
+const dimG=new T.Group();dimG.visible=false;root.add(dimG);
+const label=(t,x,y,z)=>{const c=document.createElement('canvas');c.width=320;c.height=96;const g=c.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,8,320,80);g.fillStyle='#1d1713';g.font='600 56px Arial';g.textAlign='center';g.textBaseline='middle';g.direction='ltr';g.fillText(t,160,50);
+  const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false}));s.scale.set(.32,.096,1);s.position.set(mm(x),mm(y),mm(z));s.renderOrder=9;dimG.add(s)};
+const dim=(a,b,t)=>{const m=new T.LineBasicMaterial({color:0xffffff}),v=p=>new T.Vector3(...p.map(mm)),d=a.map((q,i)=>Math.abs(b[i]-q)>1?1:0);
+  const L=(p,q)=>dimG.add(new T.Line(new T.BufferGeometry().setFromPoints([v(p),v(q)]),m));L(a,b);
+  for(const p of [a,b])d[1]?L([p[0]-25,p[1],p[2]],[p[0]+25,p[1],p[2]]):L([p[0],p[1]-25,p[2]],[p[0],p[1]+25,p[2]]);
+  label(t,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2)};
+const extras=[];
+let size;
+
+// ===== Under-stair unit 2330 x 1400 x 600
+size=[2330,1850,600];
+const W=2330,top=x=>1400-1360*x/W,und=x=>top(x)-18.0*1.158;
+const O=M.off,I=M.white;
+const post=(a,y0)=>poly([[a,y0],[a+18,y0],[a+18,und(a+18)],[a,und(a)]],6,594,O);
+poly([[0,0],[W,0],[W,40],[0,1400]],0,6,I);
+box(0,0,6,W,18,594,O);
+poly([[0,und(0)],[W,und(W)],[W,40],[0,1400]],6,594,O);
+post(0,18);post(682,18);post(1246.5,18);post(1793.1,18);
+box(700,335.4,6,1062,18,594,O);box(700,654.4,6,515,18,594,O);
+for(const y of [369.7,676.7])box(18,y,6,664,18,574,I);
+// two sloped doors
+const L=door(20,600,-100);poly([[1,21],[328,21],[328,und(348)-3],[1,und(21)-3]],-18,18,O,L);
+const R=door(680,600,88);poly([[-328,21],[-1,21],[-1,und(679)-3],[-328,und(352)-3]],-18,18,O,R);
+// drawers A-F: front polygon, box x y w h, travel
+const rc=(a,b,w,h)=>[[a,b],[a+w,b],[a+w,b+h],[a,b+h]];
+const drawers=[
+ [rc(703,21,540.5,311.4),713,28,520.5,250,430],
+ [rc(703,356.4,540.5,295),713,363.4,520.5,240,300],
+ [[[703,675.4],[1204,675.4],[703,967.4]],713,682.4,274,100,170],
+ [rc(1267.5,21,522.6,311.4),1277.5,28,502.6,250,430],
+ [[[1267.5,356.4],[1750.5,356.4],[1267.5,638.4]],1277.5,363.4,274,100,260],
+ [[[1814.1,21],[2309,21],[2309,30.8],[1814.1,319.7]],1824,28,274,100,430]];
+for(const [p,x,y,w,h,out] of drawers){const s=slide(582,out);poly(p,0,18,O,s);tray(x,y,-550,w,h,550,s,I)}
+for(const [a,b] of [[700,672.4],[1264.5,353.4],[1811.1,18]])box(a+300,b,6,18,105,570,I);
+// stair above, for context only
+const n=8,r=1360/n,t=W/n,pts=[[0,1404],[W,44],[W,44+150]];
+for(let i=n-1;i>=0;i--){const y=44+150+(n-i)*r;pts.push([(i+1)*t,y],[i*t,y])}
+extras.push(poly(pts,0,600,M.stair));
+// dimensions
+dim([0,0,760],[W,0,760],'2330');dim([-120,0,600],[-120,1400,600],'1400');dim([W+90,20,0],[W+90,20,600],'600');
+dim([0,120,680],[700,120,680],'700');dim([700,120,680],[1264.5,120,680],'564.5');dim([1264.5,120,680],[1811.1,120,680],'546.6');dim([1811.1,120,680],[W,120,680],'518.9');
+
+
+root.position.set(-mm(size[0]/2),0,-mm(size[2]/2));
+const floor=new T.Mesh(new T.CircleGeometry(12,64),new T.ShadowMaterial({opacity:.28}));floor.rotation.x=-Math.PI/2;floor.position.y=-.001;floor.receiveShadow=true;scene.add(floor);
+
+// ---- camera and controls
+const ctl=new T.OrbitControls(cam,renderer.domElement);
+ctl.enableDamping=true;ctl.enablePan=false;ctl.maxPolarAngle=1.6;ctl.autoRotateSpeed=1.6;
+ctl.target.set(0,mm(size[1]*.47),0);
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const press=(b,v)=>b.setAttribute('aria-pressed',v), on=b=>b.getAttribute('aria-pressed')==='true';
+if(calm)press($('spin'),false);ctl.autoRotate=!calm;
+let dist=5;
+const aim=(az,el)=>{cam.position.set(Math.sin(az)*Math.cos(el)*dist,Math.sin(el)*dist,Math.cos(az)*Math.cos(el)*dist).add(ctl.target);ctl.update()};
+const fit=()=>{const w=innerWidth,h=innerHeight;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();
+  const t=Math.tan(cam.fov*Math.PI/360);dist=Math.max(mm(size[1])*.5/t*1.55,mm(size[0])*.5/(t*cam.aspect)*1.1)+mm(size[2])*.6;
+  ctl.minDistance=dist*.3;ctl.maxDistance=dist*1.8;
+  const o=cam.position.clone().sub(ctl.target);if(o.length()>.1)cam.position.copy(o.setLength(dist).add(ctl.target))};
+fit();aim(-.55,.2);addEventListener('resize',fit);
+$('spin').onclick=e=>{const v=!on(e.currentTarget);press(e.currentTarget,v);ctl.autoRotate=v};
+const sync=()=>press($('open'),movers.every(k=>k.to===1));
+$('open').onclick=()=>{const v=movers.every(k=>k.to===1)?0:1;movers.forEach(k=>k.to=v);sync()};
+$('dims').onclick=e=>{dimG.visible=!dimG.visible;press(e.currentTarget,dimG.visible)};
+$('extra').onclick=e=>{const v=!on(e.currentTarget);press(e.currentTarget,v);extras.forEach(x=>x.visible=v)};
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{press($('spin'),false);ctl.autoRotate=false;aim(...b.dataset.view.split(',').map(Number))});
+const ray=new T.Raycaster();let down=null;
+host.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY],true);
+host.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+  ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),cam);
+  const hit=ray.intersectObject(root,true).find(h=>h.object.isMesh&&h.object.visible);let o=hit&&hit.object;
+  while(o&&!o.userData.mover)o=o.parent;if(o){const k=o.userData.mover;k.to=k.to?0:1;sync()}},true);
+let last=performance.now();
+const loop=now=>{const dt=Math.min(.05,(now-last)/1000);last=now;
+  for(const k of movers)if(k.t!==k.to){k.t=calm?k.to:k.to>k.t?Math.min(k.to,k.t+dt*1.3):Math.max(k.to,k.t-dt*1.3);k.set(k.t*k.t*(3-2*k.t))}
+  ctl.update();renderer.render(scene,cam);requestAnimationFrame(loop)};
+requestAnimationFrame(loop);
+}
+}
+</script></body></html>

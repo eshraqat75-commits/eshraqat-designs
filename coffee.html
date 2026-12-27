@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>كوفي كورنر</title>
+<meta name="claude:search" content="Interactive 3D 360-degree viewer of a light-wood coffee corner cabinet with a marble-look counter, lit open shelves, two doors and three drawers. Drag to rotate, tap doors and drawers to open them, toggle lighting and dimensions. Arabic interface. كوفي كورنر ثري دي.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600&display=swap">
+<style>
+:root{--bg:#4b3a31;--ink:#fff;--on:#ffd08a;--onink:#1d1713}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Alexandria,Tahoma,sans-serif;overflow:hidden}
+#v{position:fixed;inset:0;touch-action:none;cursor:grab}#v:active{cursor:grabbing}
+canvas{display:block}
+header{position:fixed;inset-inline:0;top:0;padding:18px 20px;pointer-events:none}
+h1{margin:0;font-size:clamp(24px,5vw,40px);line-height:1.2;font-weight:600}
+p{margin:4px 0 0;font-size:15px}
+nav{position:fixed;inset-inline:0;bottom:0;padding:12px 16px 16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border:0;border-radius:8px;background:rgba(0,0,0,.42);color:#fff;cursor:pointer}
+button:hover{background:rgba(0,0,0,.6)}
+button[aria-pressed=true]{background:var(--on);color:var(--onink)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media(max-width:600px){button{padding:0 11px;font-size:14px}nav{gap:6px;padding:10px}}
+</style></head><body>
+<div id="v" role="img" aria-label="كوفي كورنر"></div>
+<header><h1>كوفي كورنر</h1><p id="msg">اسحب للدوران. اضغط على أي باب أو درج لفتحه</p></header>
+<nav>
+<button id="spin" aria-pressed="true">دوران</button>
+<button id="open" aria-pressed="false">فتح الكل</button>
+<button id="dims" aria-pressed="false">المقاسات</button>
+<button id="extra" aria-pressed="true">الإضاءة</button>
+<button data-view="0,0.12">أمام</button>
+<button data-view="1.35,0.15">جنب</button>
+<button data-view="0.3,1.05">فوق</button>
+</nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), T=window.THREE, host=$('v');
+let renderer=null;
+try{renderer=new T.WebGLRenderer({antialias:true})}catch(e){$('msg').textContent='ما قدر المتصفح يشغّل العرض الثلاثي. جرّب متصفح ثاني أو حدّث الصفحة.'}
+if(renderer){
+const mm=v=>v/1000;
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputEncoding=T.sRGBEncoding;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+host.append(renderer.domElement);
+const col=h=>new T.Color(h).convertSRGBToLinear();
+const scene=new T.Scene();scene.background=new T.Color('#4b3a31');
+const cam=new T.PerspectiveCamera(35,1,.05,60);scene.add(cam);
+scene.add(new T.HemisphereLight(0xffffff,0xb8a898,.55));
+const sun=new T.DirectionalLight(0xfff4e6,.55);sun.position.set(-3,6,5);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.01;sun.shadow.radius=4;
+Object.assign(sun.shadow.camera,{left:-5,right:5,top:5,bottom:-3.6,near:.2,far:16});scene.add(sun);
+const fill=new T.DirectionalLight(0xffffff,.22);cam.add(fill);
+
+// ---- materials
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const canvasTex=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
+  const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.encoding=T.sRGBEncoding;t.anisotropy=8;return t};
+const mat=(hex,o={})=>new T.MeshStandardMaterial({color:col(hex),roughness:.75,...o});
+const woodTex=canvasTex(1024,1024,(g,w,h)=>{g.fillStyle='#c9b5a0';g.fillRect(0,0,w,h);
+  for(let i=0;i<420;i++){const x=rnd()*w,a=rnd()*7+2,p=rnd()*6.28;
+    g.strokeStyle=rnd()<.6?`rgba(128,100,78,${rnd()*.2})`:`rgba(238,222,204,${rnd()*.28})`;g.lineWidth=rnd()*4+.5;
+    for(const s of [-w,0,w]){g.beginPath();for(let y=0;y<=h;y+=16)g.lineTo(x+s+Math.sin(y/h*6.2832+p)*a,y);g.stroke()}}});
+const stoneTex=canvasTex(1024,512,(g,w,h)=>{g.fillStyle='#efe3d0';g.fillRect(0,0,w,h);
+  for(let i=0;i<60;i++){const x=rnd()*w,y=rnd()*h,r=rnd()*110+40,k=g.createRadialGradient(x,y,0,x,y,r);k.addColorStop(0,'rgba(206,160,104,.22)');k.addColorStop(1,'rgba(206,160,104,0)');g.fillStyle=k;g.fillRect(x-r,y-r,2*r,2*r)}
+  g.filter='blur(1.5px)';
+  for(let i=0;i<26;i++){let x=rnd()*w,y=rnd()*h,a=rnd()*1.2-.6;g.strokeStyle=`rgba(${rnd()<.35?'74,44,24':'176,120,66'},${rnd()*.5+.1})`;
+    g.lineWidth=rnd()*rnd()*14+1;g.beginPath();g.moveTo(x,y);for(let k=0;k<30;k++){a+=(rnd()-.5)*.45;x+=Math.cos(a)*18;y+=Math.sin(a)*10;g.lineTo(x,y)}g.stroke()}});
+const M={wood:mat('#ffffff',{map:woodTex}),stone:mat('#ffffff',{map:stoneTex,roughness:.3}),white:mat('#f4f1ec'),off:mat('#ece5d8'),
+  back:mat('#efe6d8'),plinth:mat('#cfc6b8'),dark:mat('#4a4745',{roughness:.45}),grey:mat('#8d8178'),stair:mat('#d9d5cf'),
+  glass:mat('#dfeef2',{transparent:true,opacity:.5,roughness:.1}),
+  led:new T.MeshBasicMaterial({color:col('#ffe2ad')})};
+
+// ---- geometry in mm: x left→right, y up, z back→front
+const root=new T.Group();scene.add(root);
+const add=(g,m,p)=>{const e=new T.Mesh(g,m);e.castShadow=!m.transparent&&m!==M.led;e.receiveShadow=m!==M.led;(p||root).add(e);return e};
+const edgeM=new T.LineBasicMaterial({color:0x3a2a20,transparent:true,opacity:.38});
+const edge=e=>{if(e.material!==M.led)e.add(new T.LineSegments(new T.EdgesGeometry(e.geometry,20),edgeM))};
+const box=(x,y,z,w,h,d,m,p,along)=>{const g=new T.BoxGeometry(mm(w),mm(h),mm(d)),uv=g.attributes.uv,ou=rnd(),ov=rnd();
+  const S=[[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];
+  for(let i=0;i<24;i++){const [a,b]=S[i>>2],u=uv.getX(i)*a/1100,v=uv.getY(i)*b/1100;along?uv.setXY(i,v+ou,u+ov):uv.setXY(i,u+ou,v+ov)}
+  const e=add(g,m,p);e.position.set(mm(x+w/2),mm(y+h/2),mm(z+d/2));edge(e);return e};
+const poly=(pts,z,d,m,p)=>{const s=new T.Shape(pts.map(([a,b])=>new T.Vector2(mm(a),mm(b))));
+  const e=add(new T.ExtrudeGeometry(s,{depth:mm(d),bevelEnabled:false}),m,p);e.position.z=mm(z);edge(e);return e};
+const cyl=(x,y,z,r,h,m,p,r2)=>{const e=add(new T.CylinderGeometry(mm(r2||r),mm(r),mm(h),36),m,p);e.position.set(mm(x),mm(y+h/2),mm(z));return e};
+const movers=[];
+const pivot=(x,y,z,go)=>{const g=new T.Group();g.position.set(mm(x),mm(y),mm(z));root.add(g);
+  const k={g,t:0,to:0,set:t=>go(g,t)};g.userData.mover=k;movers.push(k);return g};
+const door=(x,z,deg)=>pivot(x,0,z,(g,t)=>g.rotation.y=deg*Math.PI/180*t);
+const slide=(z,out)=>pivot(0,0,z,(g,t)=>g.position.z=mm(z+out*t));
+const tray=(x,y,z,w,h,d,p,m)=>{box(x,y,z,w,12,d,m,p);box(x,y,z,12,h,d,m,p);box(x+w-12,y,z,12,h,d,m,p);box(x,y,z,w,h,12,m,p);box(x,y,z+d-12,w,h,12,m,p)};
+
+// ---- dimensions
+const dimG=new T.Group();dimG.visible=false;root.add(dimG);
+const label=(t,x,y,z)=>{const c=document.createElement('canvas');c.width=320;c.height=96;const g=c.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,8,320,80);g.fillStyle='#1d1713';g.font='600 56px Arial';g.textAlign='center';g.textBaseline='middle';g.direction='ltr';g.fillText(t,160,50);
+  const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false}));s.scale.set(.32,.096,1);s.position.set(mm(x),mm(y),mm(z));s.renderOrder=9;dimG.add(s)};
+const dim=(a,b,t)=>{const m=new T.LineBasicMaterial({color:0xffffff}),v=p=>new T.Vector3(...p.map(mm)),d=a.map((q,i)=>Math.abs(b[i]-q)>1?1:0);
+  const L=(p,q)=>dimG.add(new T.Line(new T.BufferGeometry().setFromPoints([v(p),v(q)]),m));L(a,b);
+  for(const p of [a,b])d[1]?L([p[0]-25,p[1],p[2]],[p[0]+25,p[1],p[2]]):L([p[0],p[1]-25,p[2]],[p[0],p[1]+25,p[2]]);
+  label(t,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2)};
+const extras=[];
+let size;
+
+// ===== Coffee corner 2000 wide x 3280 high x 397 deep, right end curved R150
+size=[2000,3280,397];
+const W=2000,H=3280,R=150;
+const arc=(cx,cz,r)=>Array.from({length:25},(_,i)=>{const a=i/24*Math.PI/2;return [cx+r*Math.cos(a),cz+r*Math.sin(a)]});
+// plan outline (x, z) raised by h
+const plan=(pts,y,h,m)=>{const g=new T.ExtrudeGeometry(new T.Shape(pts.map(([a,b])=>new T.Vector2(mm(a),-mm(b)))),{depth:mm(h),bevelEnabled:false});
+  g.rotateX(-Math.PI/2);const e=add(g,m);e.position.y=mm(y);edge(e);return e};
+const slab=(left,right,d,r,y,h,m)=>plan([[left,0],[right,0],...arc(right-r,d-r,r),[left,d]],y,h,m);
+const shell=(d,t,y,h)=>plan([[W,0],...arc(W-R,d-R,R),...arc(W-R,d-R,R-t).reverse(),[W-t,0]],y,h,M.wood);
+// lower unit
+slab(40,W-40,337,110,0,80,M.plinth);
+slab(0,W-18,359,132,80,18,M.wood);slab(0,W-18,359,132,742,18,M.wood);box(0,98,0,W-18,644,9,M.wood);
+for(const x of [0,591,1141,1850])box(x,98,9,18,644,350,M.wood);
+for(const y of [306,533])box(609,y,9,532,18,330,M.wood,null,1);
+shell(377,18,80,680);
+slab(0,W,397,170,760,40,M.stone);
+// upper unit: two sides, no top panel
+box(0,800,0,40,H-800,350,M.wood);shell(350,40,800,H-800);
+box(40,800,0,W-80,H-800,9,M.back);
+for(const y of [1400,2040])plan([[40,9],[W-40,9],...arc(W-R,350-R,R-40),[W-R,350],[40,350]],y,40,M.wood);
+// LED and glow
+const grad=(...st)=>new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:canvasTex(4,128,(g,w,h)=>{const k=g.createLinearGradient(0,0,0,h);st.forEach(([o,a])=>k.addColorStop(o,`rgba(255,214,150,${a})`));g.fillStyle=k;g.fillRect(0,0,w,h)})});
+const backM=grad([0,.12],[.35,.5],[.6,.85],[1,.4]),shelfM=grad([0,.6],[.6,.25],[1,0]),doorM=grad([0,.6],[.35,.2],[1,0]);
+const glow=(x,y,z,w,h,p,m,flat)=>{const e=new T.Mesh(new T.PlaneGeometry(mm(w),mm(h)),m||doorM);e.position.set(mm(x+w/2),mm(y+(flat?0:h/2)),mm(z+(flat?h/2:0)));if(flat)e.rotation.x=-Math.PI/2;(p||root).add(e);extras.push(e)};
+// LED profile on the front edge, tilted 45 degrees toward the back
+const strip=(x,y,z,w)=>{const g=new T.Group();g.position.set(mm(x+w/2),mm(y),mm(z));g.rotation.x=Math.PI/4;root.add(g);
+  box(-w/2,-2,-8,w,3,16,M.led,g);box(-w/2,1,-9,w,3,18,M.grey,g);extras.push(g)};
+for(const t of [2040,1400]){strip(42,t-8,338,1806);glow(40,t-600,10.5,W-80,600,null,backM);glow(40,t-599,10,1800,320,null,shelfM,1)}
+strip(4,753,388,1840);
+// doors
+const d1=door(2,377,-100);box(0,82,-18,596,674,18,M.wood,d1);glow(0,556,1,596,200,d1);
+const d2=door(1148,377,88);box(-546,82,-18,546,674,18,M.wood,d2);glow(-546,556,1,546,200,d2);
+// drawers, the lower ones open further
+for(const [y,h,out] of [[80,380,270],[460,150,190],[610,150,110]]){const s=slide(359,out);
+  box(1152,y+2,0,696,h-4,18,M.wood,s);tray(1172,y+22,-330,665,h-50,330,s,M.white);
+  if(y===610)glow(1152,658,19.5,696,98,s)}
+// sample accessories
+box(130,800,70,300,330,250,M.dark);box(185,850,320,160,120,6,M.grey);
+cyl(720,800,190,58,330,M.grey,null,45);
+box(980,800,90,460,22,220,M.grey);for(const x of [1090,1210,1330])cyl(x,822,200,30,75,M.white,null,38);
+cyl(320,1440,180,48,210,M.grey,null,58);cyl(900,1440,180,48,95,M.white);cyl(1450,1440,180,48,130,M.white,null,54);
+[[1080,250,M.white],[1118,230,M.back],[1156,245,M.white],[1194,215,M.grey]].forEach(([x,h,m])=>box(x,1440,90,34,h,170,m));
+cyl(420,2080,180,65,330,M.grey,null,50);cyl(1000,2080,180,50,110,M.white,null,56);cyl(1380,2080,180,48,220,M.grey,null,58);
+cyl(280,98,180,120,430,M.glass);
+// dimensions
+dim([0,H+110,350],[W,H+110,350],'2000');dim([-130,0,377],[-130,H,377],'3280');dim([W+90,60,0],[W+90,60,397],'397');
+dim([0,0,560],[600,0,560],'≈600');dim([600,0,560],[1150,0,560],'≈550');dim([1150,0,560],[1850,0,560],'≈700');dim([1850,0,560],[W,0,560],'R150');
+dim([W+130,0,377],[W+130,800,377],'≈800');dim([600,800,400],[600,1400,400],'600');dim([600,1440,400],[600,2040,400],'600');dim([600,2080,400],[600,H,400],'1200');
+
+
+root.position.set(-mm(size[0]/2),0,-mm(size[2]/2));
+const floor=new T.Mesh(new T.CircleGeometry(12,64),new T.ShadowMaterial({opacity:.28}));floor.rotation.x=-Math.PI/2;floor.position.y=-.001;floor.receiveShadow=true;scene.add(floor);
+
+// ---- camera and controls
+const ctl=new T.OrbitControls(cam,renderer.domElement);
+ctl.enableDamping=true;ctl.enablePan=false;ctl.maxPolarAngle=1.6;ctl.autoRotateSpeed=1.6;
+ctl.target.set(0,mm(size[1]*.47),0);
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const press=(b,v)=>b.setAttribute('aria-pressed',v), on=b=>b.getAttribute('aria-pressed')==='true';
+if(calm)press($('spin'),false);ctl.autoRotate=!calm;
+let dist=5;
+const aim=(az,el)=>{cam.position.set(Math.sin(az)*Math.cos(el)*dist,Math.sin(el)*dist,Math.cos(az)*Math.cos(el)*dist).add(ctl.target);ctl.update()};
+const fit=()=>{const w=innerWidth,h=innerHeight;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();
+  const t=Math.tan(cam.fov*Math.PI/360);dist=Math.max(mm(size[1])*.5/t*1.55,mm(size[0])*.5/(t*cam.aspect)*1.1)+mm(size[2])*.6;
+  ctl.minDistance=dist*.3;ctl.maxDistance=dist*1.8;
+  const o=cam.position.clone().sub(ctl.target);if(o.length()>.1)cam.position.copy(o.setLength(dist).add(ctl.target))};
+fit();aim(-.55,.2);addEventListener('resize',fit);
+$('spin').onclick=e=>{const v=!on(e.currentTarget);press(e.currentTarget,v);ctl.autoRotate=v};
+const sync=()=>press($('open'),movers.every(k=>k.to===1));
+$('open').onclick=()=>{const v=movers.every(k=>k.to===1)?0:1;movers.forEach(k=>k.to=v);sync()};
+$('dims').onclick=e=>{dimG.visible=!dimG.visible;press(e.currentTarget,dimG.visible)};
+$('extra').onclick=e=>{const v=!on(e.currentTarget);press(e.currentTarget,v);extras.forEach(x=>x.visible=v)};
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{press($('spin'),false);ctl.autoRotate=false;aim(...b.dataset.view.split(',').map(Number))});
+const ray=new T.Raycaster();let down=null;
+host.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY],true);
+host.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+  ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),cam);
+  const hit=ray.intersectObject(root,true).find(h=>h.object.isMesh&&h.object.visible);let o=hit&&hit.object;
+  while(o&&!o.userData.mover)o=o.parent;if(o){const k=o.userData.mover;k.to=k.to?0:1;sync()}},true);
+let last=performance.now();
+const loop=now=>{const dt=Math.min(.05,(now-last)/1000);last=now;
+  for(const k of movers)if(k.t!==k.to){k.t=calm?k.to:k.to>k.t?Math.min(k.to,k.t+dt*1.3):Math.max(k.to,k.t-dt*1.3);k.set(k.t*k.t*(3-2*k.t))}
+  ctl.update();renderer.render(scene,cam);requestAnimationFrame(loop)};
+requestAnimationFrame(loop);
+}
+}
+</script></body></html>
